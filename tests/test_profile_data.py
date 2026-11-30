@@ -15,6 +15,7 @@ from profile_data import (
     current_streak,
     longest_streak,
     parse_days,
+    parse_graphql,
     summarize,
 )
 
@@ -87,3 +88,21 @@ def test_summarize_totals_and_months() -> None:
     assert data["avg_per_active_day"] == 3.0
     assert data["best_day"] == {"date": "2026-02-02", "count": 4}
     assert data["monthly"] == [{"month": "2026-01", "total": 2}, {"month": "2026-02", "total": 4}]
+
+
+def test_parse_graphql_reads_counts_and_levels() -> None:
+    payload = {"data": {"user": {"contributionsCollection": {"contributionCalendar": {"weeks": [
+        {"contributionDays": [
+            {"date": "2026-10-05", "contributionCount": 3, "contributionLevel": "SECOND_QUARTILE"},
+            {"date": "2026-10-04", "contributionCount": 0, "contributionLevel": "NONE"},
+        ]},
+    ]}}}}}
+    days = parse_graphql(payload)
+    assert [(d.date.day, d.count, d.level) for d in days] == [(4, 0, 0), (5, 3, 2)]
+
+
+def test_parse_graphql_rejects_errors() -> None:
+    with pytest.raises(CalendarParseError):
+        parse_graphql({"errors": [{"message": "Bad credentials"}]})
+    with pytest.raises(CalendarParseError):
+        parse_graphql({"data": {"user": None}})

@@ -1,8 +1,11 @@
-"""Scrape the public GitHub contribution calendar and derive profile stats.
+"""Fetch the GitHub contribution calendar and derive profile stats.
 
-Reads the same HTML fragment the profile page renders (no token needed), so
-counts and color levels match github.com exactly. Writes data/contributions.json,
-which heatmap_svg.py and stats_svg.py consume.
+With GITHUB_TOKEN set (as in the workflow) the calendar comes from the GraphQL
+API. Without it, the public HTML fragment the profile page renders is parsed
+instead, which is handy locally. The HTML route is not used in Actions because
+GitHub serves runners an all-zero calendar there.
+
+Writes data/contributions.json, which activity_svg.py consumes.
 
 Usage:
     python scripts/profile_data.py [username]
@@ -12,6 +15,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import re
 import sys
 import urllib.request
@@ -24,10 +28,26 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT_PATH = ROOT / "data" / "contributions.json"
 DEFAULT_USER = "mj01px"
 _COUNT_RE = re.compile(r"^([\d,]+) contributions?\b")
+_LEVELS = {"NONE": 0, "FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2, "THIRD_QUARTILE": 3, "FOURTH_QUARTILE": 4}
+_QUERY = """
+query($login: String!) {
+  user(login: $login) {
+    contributionsCollection {
+      contributionCalendar {
+        weeks { contributionDays { date contributionCount contributionLevel } }
+      }
+    }
+  }
+}
+"""
 
 
 class CalendarParseError(RuntimeError):
     """Raised when the contribution calendar markup cannot be read."""
+
+
+class EmptyCalendarError(RuntimeError):
+    """Raised when the calendar has no contributions at all, which means the source failed."""
 
 
 @dataclass(frozen=True)
@@ -96,6 +116,36 @@ def parse_days(html: str) -> list[Day]:
     return sorted(days, key=lambda d: d.date)
 
 
+def parse_graphql(payload: dict[str, Any]) -> list[Day]:
+    """Turn a GraphQL contributionCalendar response into sorted days.
+
+    Raises:
+        CalendarParseError: If the response has errors or no calendar.
+    """
+    if payload.get("errors"):
+        raise CalendarParseError(f"GraphQL errors: {payload['errors']}")
+    try:
+        weeks = payload["data"]["user"]["contributionsCollection"]["contributionCalendar"]["weeks"]
+    except (KeyError, TypeError) as err:
+        raise CalendarParseError("GraphQL response has no contribution calendar") from err
+    days = [
+        Day(dt.date.fromisoformat(d["date"]), d["contributionCount"], _LEVELS.get(d["contributionLevel"], 0))
+        for week in weeks
+        for d in week["contributionDays"]
+    ]
+    return sorted(days, key=lambda d: d.date)
+
+
+def fetch_graphql(user: str, token: str) -> dict[str, Any]:
+    req = urllib.request.Request(
+        "https://api.github.com/graphql",
+        data=json.dumps({"query": _QUERY, "variables": {"login": user}}).encode(),
+        headers={"Authorization": f"bearer {token}", "User-Agent": f"{user}-profile-readme"},
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
 def fetch_html(user: str) -> str:
     req = urllib.request.Request(
         f"https://github.com/users/{user}/contributions",
@@ -162,7 +212,11 @@ def summarize(user: str, days: list[Day]) -> dict[str, Any]:
 
 def main() -> None:
     user = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_USER
-    data = summarize(user, parse_days(fetch_html(user)))
+    token = os.environ.get("GITHUB_TOKEN")
+    days = parse_graphql(fetch_graphql(user, token)) if token else parse_days(fetch_html(user))
+    if not any(d.count for d in days):
+        raise EmptyCalendarError("calendar came back with zero contributions; refusing to overwrite the art")
+    data = summarize(user, days)
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUT_PATH.write_text(json.dumps(data, indent=2) + "\n")
     print(
