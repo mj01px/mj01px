@@ -2,7 +2,7 @@
 
 Matches the other README images: GitHub's dark background, hairline rule, mono
 labels and GitHub's own contribution colors. Cells pop in with a left to right
-wave once, timed after the hero section so the page builds top to bottom.
+wave once, starting as soon as the image loads.
 
 Usage:
     python scripts/activity_svg.py [output.svg]
@@ -38,7 +38,7 @@ RULE_Y = 48
 HEADER_Y = 86
 MONTH_Y = 132
 GRID_Y = 144
-START_S = 0.45  # after the hero section's reveal
+START_S = 0.0
 CSS = (
     ".h{opacity:0;animation:fade .7s ease-out forwards}"
     ".c{opacity:0;transform-box:fill-box;transform-origin:center;animation:pop .5s cubic-bezier(.2,.7,.2,1.3) forwards}"
@@ -79,7 +79,7 @@ def render(data: dict[str, Any]) -> str:
     cells = []
     for day, level in days:
         col, row = grid_position(day, first)
-        delay = START_S + 0.25 + col * 0.018 + row * 0.03
+        delay = START_S + 0.15 + col * 0.016 + row * 0.03
         cells.append(
             f'<rect class="c" style="animation-delay:{delay:.2f}s" x="{PAD_X + col * PITCH}" '
             f'y="{GRID_Y + row * PITCH}" width="{CELL}" height="{CELL}" rx="4" fill="{LEVEL_COLORS[min(level, 4)]}"/>'
@@ -112,7 +112,7 @@ def render(data: dict[str, Any]) -> str:
         + months
         + "</g>"
         + "".join(cells)
-        + f'<g class="h" style="animation-delay:{START_S + 1.3:.2f}s">'
+        + f'<g class="h" style="animation-delay:{START_S + 1.1:.2f}s">'
         + f'<text x="{right - 40 - 5 * 19 - 8}" y="{legend_y + 11}" font-size="13" fill="{MUTED}" '
         'text-anchor="end">less</text>'
         + swatches

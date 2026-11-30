@@ -2,7 +2,9 @@
 
 GitHub only animates images, so each section becomes an SVG that embeds its own
 PNG and reveals it in bands (clip rectangles) with staggered CSS animations.
-Delays carry a per-section offset so the page builds top to bottom.
+Each image starts its animation when it finishes loading, and GitHub loads them
+at different times, so delays are local to each section: a section never waits
+for another one.
 
 Usage:
     python scripts/section_svg.py
@@ -72,28 +74,28 @@ def full(w: float, h: float, delay: float, kind: str = "b") -> list[Band]:
 SECTIONS: dict[str, list[Band]] = {
     "hero": [
         Band(0, 0, 1280, 150, 0.00, "f"),
-        Band(0, 150, 1280, 175, 0.15),
-        Band(0, 325, 1280, 125, 0.35),
-        Band(0, 450, 640, 150, 0.55),
-        Band(640, 450, 640, 150, 0.65),
+        Band(0, 150, 1280, 175, 0.10),
+        Band(0, 325, 1280, 125, 0.25),
+        Band(0, 450, 640, 150, 0.40),
+        Band(640, 450, 640, 150, 0.50),
     ],
-    "work": full(1280, 120, 1.10, "f"),
-    "work-01": full(960, 140, 1.20, "s"),
-    "work-01-link": full(320, 140, 1.40, "f"),
-    "work-02": full(960, 140, 1.30, "s"),
-    "work-02-link": full(320, 140, 1.50, "f"),
-    "work-03-row": [Band(0, 0, 960, 140, 1.40, "s"), Band(960, 0, 320, 140, 1.60, "f")],
-    "work-04": full(960, 140, 1.50, "s"),
-    "work-04-link": full(320, 140, 1.70, "f"),
-    "work-05": full(960, 140, 1.60, "s"),
-    "work-05-link": full(320, 140, 1.80, "f"),
+    "work": full(1280, 120, 0.00, "f"),
+    "work-01": full(960, 140, 0.00, "s"),
+    "work-01-link": full(320, 140, 0.15, "f"),
+    "work-02": full(960, 140, 0.00, "s"),
+    "work-02-link": full(320, 140, 0.15, "f"),
+    "work-03-row": [Band(0, 0, 960, 140, 0.00, "s"), Band(960, 0, 320, 140, 0.15, "f")],
+    "work-04": full(960, 140, 0.00, "s"),
+    "work-04-link": full(320, 140, 0.15, "f"),
+    "work-05": full(960, 140, 0.00, "s"),
+    "work-05-link": full(320, 140, 0.15, "f"),
     "stack": [
-        Band(0, 0, 1280, 130, 1.90, "f"),
-        Band(0, 130, 522, 250, 2.00),
-        Band(522, 130, 355, 250, 2.10),
-        Band(877, 130, 403, 250, 2.20),
+        Band(0, 0, 1280, 130, 0.00, "f"),
+        Band(0, 130, 522, 250, 0.10),
+        Band(522, 130, 355, 250, 0.20),
+        Band(877, 130, 403, 250, 0.30),
     ],
-    "contact": [Band(0, 0, 720, 280, 2.30), Band(720, 0, 560, 280, 2.45)],
+    "contact": [Band(0, 0, 720, 280, 0.00), Band(720, 0, 560, 280, 0.15)],
 }
 
 
